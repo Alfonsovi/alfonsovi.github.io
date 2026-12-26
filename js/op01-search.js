@@ -53,7 +53,7 @@ function esc(value) {
 function setLanguage(next) {
   lang = next;
   document.documentElement.lang = next;
-  document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll(".op01-search [data-i18n-op01]").forEach((el) => { el.textContent = t(el.dataset.i18nOp01); });
   document.querySelectorAll("[data-lang]").forEach((button) => button.classList.toggle("active", button.dataset.lang === next));
 }
 document.querySelectorAll("[data-lang]").forEach((button) => button.addEventListener("click", () => setLanguage(button.dataset.lang)));
