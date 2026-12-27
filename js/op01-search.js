@@ -194,7 +194,7 @@ function resetTurnstile() {
   if (window.turnstile && turnstileWidgetId !== null) window.turnstile.reset(turnstileWidgetId);
 }
 
-// Load Turnstile only when a public site key is configured for real search.
+// Load Turnstile only when a public site key is configured for real search. appearance: "interaction-only" keeps the widget (and its Cloudflare logo/link) hidden unless Cloudflare needs interaction, so a normal search cannot tap through to cloudflare.com.
 if (OP01_CONFIG.turnstileSiteKey) {
   const script = document.createElement("script");
   script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
@@ -202,7 +202,7 @@ if (OP01_CONFIG.turnstileSiteKey) {
   script.defer = true;
   script.onload = () => {
     turnstileWidgetId = window.turnstile.render("#turnstile-box", {
-      sitekey: OP01_CONFIG.turnstileSiteKey,
+      sitekey: OP01_CONFIG.turnstileSiteKey, appearance: "interaction-only",
       callback: (token) => { turnstileToken = token; },
       "expired-callback": () => { turnstileToken = ""; },
       "error-callback": () => { turnstileToken = ""; },
