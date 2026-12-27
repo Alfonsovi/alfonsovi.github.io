@@ -1,10 +1,9 @@
-(() => {
-  // OP-01 supplier search front end.
+// OP-01 supplier search front end.
 // Fill these two public values when integrating on a branch. The Turnstile
 // site key is public by design; every secret stays in the Worker.
 const OP01_CONFIG = {
-  workerUrl: "https://op01-buscador.frankramirezve10.workers.dev", // e.g. "https://op01-buscador.<account>.workers.dev"
-  turnstileSiteKey: "0x4AAAAAAHDBj2EijvrRlh-5",
+  workerUrl: "", // e.g. "https://op01-buscador.<account>.workers.dev"
+  turnstileSiteKey: "",
 };
 
 const COPY = {
@@ -21,7 +20,7 @@ const COPY = {
     notConfigured: "Real search is not configured yet. Demo mode is free and needs no key.",
     quote: "Request a quote", source: "Source", checked: "Checked", minimum: "Minimum", leadTime: "Lead time",
     risk: "Risk", countryLabel: "Country", perKg: "per kg", demoBadge: "Demo data",
-    cached: "Cached result", results: "suppliers with source",
+    cached: "Cached result", results: "suppliers with source", required: "Complete the required fields: product, quantity and delivery country.", currencyGroup: "Prices in", quoteGroup: "Quote required",
   },
   es: {
     tag: "OP-01 · Inteligencia de proveedores",
@@ -36,12 +35,15 @@ const COPY = {
     notConfigured: "La búsqueda real aún no está configurada. El modo demostración es gratis y no necesita clave.",
     quote: "Pedir cotización", source: "Fuente", checked: "Consultado", minimum: "Mínimo", leadTime: "Plazo",
     risk: "Riesgo", countryLabel: "País", perKg: "por kg", demoBadge: "Datos de demostración",
-    cached: "Resultado en caché", results: "proveedores con fuente",
+    cached: "Resultado en caché", results: "proveedores con fuente", required: "Completa los campos obligatorios: producto, cantidad y país de entrega.", currencyGroup: "Precios en", quoteGroup: "Pedir cotización",
   },
 };
 
 let lang = "en";
 let turnstileToken = "";
+let turnstileWidgetId = null;
+let lastResult = null;
+let lastStatusKey = null;
 const form = document.querySelector("#op01-form");
 const statusBox = document.querySelector("#op01-status");
 const resultsBox = document.querySelector("#op01-results");
@@ -54,36 +56,64 @@ function esc(value) {
 function setLanguage(next) {
   lang = next;
   document.documentElement.lang = next;
-  document.querySelectorAll(".op01-search [data-i18n-op01]").forEach((el) => { el.textContent = t(el.dataset.i18nOp01); });
+  document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll("[data-lang]").forEach((button) => button.classList.toggle("active", button.dataset.lang === next));
+  // Visible results and messages follow the language too.
+  if (lastResult) render(lastResult);
+  else if (lastStatusKey) statusBox.textContent = t(lastStatusKey);
 }
 document.querySelectorAll("[data-lang]").forEach((button) => button.addEventListener("click", () => setLanguage(button.dataset.lang)));
 
 function demoResult(query) {
   const marker = `${query.product} ${query.requirements}`.toLowerCase();
   if (marker.includes("sin resultados") || marker.includes("no results")) return { demo: true, suppliers: [], checkedAt: new Date().toISOString() };
-  if (marker.includes("error")) throw new Error("demo_error");
+  // Deliberately unguessable token: nobody triggers the demo error by
+  // searching for a real product that happens to contain "error".
+  if (marker.includes("op01-demo-error-7f3a")) throw new Error("demo_error");
   return {
     demo: true,
     checkedAt: new Date().toISOString(),
     suppliers: [
       { name: "Demo Supplier A (example only)", country: "Exampleland", price: 2400, currency: "USD", unit: "t", normalizedPricePerKg: 2.4, quoteRequired: false, minimumOrder: "500 kg", leadTime: "Example: 3-4 weeks", risk: "Demo data - verify before any purchase", sourceUrl: "https://example.com/op01-demo-supplier-a" },
+      { name: "Demo Supplier C (example only)", country: "Exampleland", price: 2.1, currency: "EUR", unit: "kg", normalizedPricePerKg: 2.1, quoteRequired: false, minimumOrder: "300 kg", leadTime: "Example: 2-3 weeks", risk: "Demo data - verify before any purchase", sourceUrl: "https://example.com/op01-demo-supplier-c" },
       { name: "Demo Supplier B (example only)", country: "Exampleland", price: null, quoteRequired: true, minimumOrder: null, leadTime: null, risk: "Demo data - price not published", sourceUrl: "https://example.com/op01-demo-supplier-b" },
     ],
   };
 }
 
+function groupSuppliers(suppliers) {
+  // Prices in different currencies are never ranked together: one group
+  // per currency, cheapest per kg first inside it, quote-required last.
+  const groups = new Map();
+  for (const s of suppliers) {
+    const key = s.quoteRequired ? "" : (s.currency || "");
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(s);
+  }
+  return [...groups.entries()]
+    .sort(([a], [b]) => (a === "" ? 1 : b === "" ? -1 : a.localeCompare(b)))
+    .map(([currency, items]) => ({
+      currency,
+      items: items.sort((a, b) => (a.normalizedPricePerKg ?? Infinity) - (b.normalizedPricePerKg ?? Infinity)),
+    }));
+}
+
 function render(result) {
+  lastResult = result;
+  lastStatusKey = null;
   const suppliers = result.suppliers || [];
   if (!suppliers.length) {
     statusBox.className = "status";
+    lastStatusKey = "empty";
     statusBox.textContent = t("empty");
     resultsBox.innerHTML = "";
     return;
   }
   statusBox.className = "status";
   statusBox.textContent = `${suppliers.length} ${t("results")}${result.cached ? ` · ${t("cached")}` : ""}`;
-  resultsBox.innerHTML = suppliers.map((s) => `
+  resultsBox.innerHTML = groupSuppliers(suppliers).map((group) => `
+    <h2 class="currency-group">${esc(group.currency ? `${t("currencyGroup")} ${group.currency}` : t("quoteGroup"))}</h2>
+    ${group.items.map((s) => `
     <article class="card">
       ${result.demo ? `<span class="demo-badge">${esc(t("demoBadge"))}</span>` : ""}
       <h2>${esc(s.name)}</h2>
@@ -97,7 +127,7 @@ function render(result) {
         <dt>${esc(t("checked"))}</dt><dd>${esc(new Date(result.checkedAt).toLocaleString(lang))}</dd>
       </dl>
       <a href="${esc(s.sourceUrl)}" target="_blank" rel="noopener noreferrer">${esc(t("source"))}</a>
-    </article>`).join("");
+    </article>`).join("")}`).join("");
 }
 
 async function runSearch(query) {
@@ -126,36 +156,58 @@ form.addEventListener("submit", async (event) => {
     requirements: String(data.get("requirements") || "").trim(),
   };
   const button = form.querySelector("button[type=submit]");
+  // Required fields are validated here too, demo mode included, so the
+  // demo behaves like the real search.
+  if (query.product.length < 2 || !query.quantity || query.deliveryCountry.length < 2) {
+    lastResult = null;
+    lastStatusKey = "required";
+    statusBox.className = "status error";
+    statusBox.textContent = t("required");
+    resultsBox.innerHTML = "";
+    form.querySelector(!query.product || query.product.length < 2 ? "[name=product]" : !query.quantity ? "[name=quantity]" : "[name=deliveryCountry]")?.focus();
+    return;
+  }
   button.disabled = true;
   statusBox.className = "status";
+  lastResult = null;
+  lastStatusKey = "loading";
   statusBox.textContent = t("loading");
   resultsBox.innerHTML = "";
   try {
     render(await runSearch(query));
   } catch (err) {
     statusBox.className = "status error";
-    statusBox.textContent = err.message === "not_configured" || err.message === "provider_not_configured" ? t("notConfigured")
-      : err.message.includes("limit") || err.message.includes("budget") ? t("limit") : t("error");
+    lastStatusKey = err.message === "not_configured" || err.message === "provider_not_configured" ? "notConfigured"
+      : err.message.includes("limit") || err.message.includes("budget") ? "limit" : "error";
+    statusBox.textContent = t(lastStatusKey);
   } finally {
     button.disabled = false;
+    resetTurnstile();
   }
 });
 
+function resetTurnstile() {
+  // Tokens are single-use: clear and reset after every submission, success
+  // or error, so the next search gets a fresh token.
+  turnstileToken = "";
+  if (window.turnstile && turnstileWidgetId !== null) window.turnstile.reset(turnstileWidgetId);
+}
+
 // Load Turnstile only when a public site key is configured for real search.
 if (OP01_CONFIG.turnstileSiteKey) {
-  window.onOp01Turnstile = (token) => { turnstileToken = token; };
-  const widget = document.createElement("div");
-  widget.className = "cf-turnstile";
-  widget.dataset.sitekey = OP01_CONFIG.turnstileSiteKey;
-  widget.dataset.callback = "onOp01Turnstile";
-  document.querySelector("#turnstile-box").appendChild(widget);
   const script = document.createElement("script");
-  script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
+  script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
   script.async = true;
   script.defer = true;
+  script.onload = () => {
+    turnstileWidgetId = window.turnstile.render("#turnstile-box", {
+      sitekey: OP01_CONFIG.turnstileSiteKey,
+      callback: (token) => { turnstileToken = token; },
+      "expired-callback": () => { turnstileToken = ""; },
+      "error-callback": () => { turnstileToken = ""; },
+    });
+  };
   document.head.appendChild(script);
 }
 
 setLanguage("en");
-
-})();
