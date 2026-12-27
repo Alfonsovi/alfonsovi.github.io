@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OP-01 · Supplier search / Buscador de proveedores</title>
+  <link rel="stylesheet" href="css/op01-search.css">
+</head>
+<body>
+  <main class="op01-shell op01-search">
+    <div class="lang-toggle" role="group" aria-label="Language">
+      <button type="button" data-lang="en" class="active">EN</button>
+      <button type="button" data-lang="es">ES</button>
+    </div>
+    <p class="tag" data-i18n-op01="tag">OP-01 · Supplier intelligence</p>
+    <h1 data-i18n-op01="title">Find suppliers for any product your company needs.</h1>
+    <p class="lead" data-i18n-op01="lead">Published prices only, every result linked to its source. If a price is not published, it says request a quote. Nothing is invented.</p>
+
+    <form id="op01-form" class="panel" novalidate>
+      <label><span data-i18n-op01="product">Product</span>
+        <input name="product" required maxlength="120" placeholder="Epoxy resin" autocomplete="off">
+      </label>
+      <label><span data-i18n-op01="quantity">Quantity</span>
+        <input name="quantity" required maxlength="60" placeholder="5 t" autocomplete="off">
+      </label>
+      <label><span data-i18n-op01="country">Delivery country</span>
+        <input name="deliveryCountry" required maxlength="80" placeholder="United States" autocomplete="country-name">
+      </label>
+      <label class="wide"><span data-i18n-op01="requirements">Requirements</span>
+        <textarea name="requirements" maxlength="1000" rows="3" placeholder="Specifications, certifications, delivery city..."></textarea>
+      </label>
+      <div id="turnstile-box" class="wide"></div>
+      <label class="demo-toggle wide">
+        <input type="checkbox" id="demo-mode" checked>
+        <span data-i18n-op01="demo">Demo mode (free, example data)</span>
+      </label>
+      <button class="primary wide" type="submit" data-i18n-op01="search">Search suppliers</button>
+      <p class="privacy wide" data-i18n-op01="privacy">Searches are not stored with your identity. Confirm every price with the supplier before buying.</p>
+    </form>
+
+    <section id="op01-status" class="status" aria-live="polite"></section>
+    <section id="op01-results" class="results" aria-live="polite"></section>
+  </main>
+  <script src="js/op01-search.js"></script>
+</body>
+</html>

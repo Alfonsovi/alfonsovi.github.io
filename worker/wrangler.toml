@@ -1,0 +1,21 @@
+name = "op01-buscador"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+[vars]
+DEMO_MODE = "true"
+SEARCH_PROVIDER = "claude"
+ALLOWED_ORIGINS = "https://alfonsovi.dev"
+ALLOW_LOCAL_ORIGIN = "false"
+VISITOR_DAILY_LIMIT = "5"
+GLOBAL_DAILY_LIMIT = "50"
+MONTHLY_BUDGET_UNITS = "300"
+SEARCH_COST_UNITS = "1"
+CACHE_TTL_SECONDS = "21600"
+MAX_WEB_SEARCHES = "5"
+ANTHROPIC_MODEL = "claude-sonnet-4-5"
+
+[[kv_namespaces]]
+binding = "OP01_KV"
+id = "9f1c42c99a78442dac5f29a64ac53691"

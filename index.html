@@ -284,7 +284,8 @@
         <b data-i18n="reportTitle">Comparative report ready</b>
         <span data-i18n="reportText">Each supplier is scored on price, quality, lead time and risk, with every price converted to the same unit first. Pilot case: coffee filter paper, nine suppliers compared.</span>
       </div>
-      <button class="chain-replay" type="button" id="chainReplay" data-i18n="replay">↻ Replay animation</button>
+      <button class="chain-replay" type="button" id="chainReplay" data-i18n="replay">↻ Replay animation</button><section class="op01-search" aria-labelledby="op01SearchTitle"><h4 id="op01SearchTitle" data-i18n-op01="title">Supplier search</h4><p class="op01-search-intro" data-i18n-op01="lead">Describe what you need to buy. Results are ranked with published prices first; quote-required suppliers are labelled.</p><form id="op01-form" novalidate><div class="op01-grid"><label><span data-i18n-op01="product">Product</span><input id="op01Product" name="product" type="text" maxlength="120" required autocomplete="off" placeholder="Coffee filter paper"></label><label><span data-i18n-op01="quantity">Quantity</span><input id="op01Quantity" name="quantity" type="text" maxlength="60" required autocomplete="off" placeholder="500 kg"></label><label><span data-i18n-op01="country">Delivery country</span><input id="op01Country" name="deliveryCountry" type="text" maxlength="80" required autocomplete="country-name" placeholder="Mexico"></label><label class="op01-wide"><span data-i18n-op01="requirements">Requirements (optional)</span><textarea id="op01Requirements" name="requirements" maxlength="1000" rows="3" placeholder="Food-grade, 120 g/m2, rolls"></textarea></label></div><label class="op01-demo"><input id="demo-mode" type="checkbox" checked> <span data-i18n-op01="demo">Demo mode</span></label><div id="turnstile-box" class="op01-turnstile"></div><button id="op01Submit" type="submit" data-i18n-op01="search">Search suppliers</button><p id="op01-status" class="op01-status" role="status" aria-live="polite"></p></form><div id="op01-results" class="op01-results" aria-live="polite"></div><p class="op01-note" data-i18n-op01="privacy">Prices, minimums and lead times are shown only when published by the source. Confirm every quote with the supplier before purchasing.</p></section>
+      
     </div>
   </div>
 </div>
@@ -342,5 +343,7 @@
 <script src="js/parallax.js"></script>
 
 <script src="js/globe.js"></script>
+<link rel="stylesheet" href="css/op01-search.css">
+  <script src="js/op01-search.js"></script>
 </body>
 </html>
