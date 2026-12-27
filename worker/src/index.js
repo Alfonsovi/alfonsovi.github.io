@@ -291,7 +291,7 @@ function candidatesFromWebResults(results) {
     unit: null,
     minimumOrder: null,
     leadTime: null,
-    risk: "Candidate from web search; confirm specifications, price and lead time with the supplier.",
+    risk: "Candidate from web search, confirm specifications, price and lead time with the supplier.",
     sourceUrl: result.url,
   }));
 }
