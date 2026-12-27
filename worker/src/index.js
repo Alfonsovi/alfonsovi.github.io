@@ -99,12 +99,29 @@ async function checkLimits(request, env, now) {
   if (!env.OP01_KV && env.DEMO_MODE !== "true") return "limits_not_configured";
   const day = now.toISOString().slice(0, 10);
   const month = now.toISOString().slice(0, 7);
-  const visitorRaw = `${request.headers.get("CF-Connecting-IP") || "unknown"}|${request.headers.get("User-Agent") || ""}`;
+  // Visitor identity is the salted IP only. User-Agent is client-controlled
+  // and rotating it must not mint a fresh allowance. Shared NATs share one
+  // allowance; the global daily limit and monthly cap are the hard bounds.
+  const visitorRaw = request.headers.get("CF-Connecting-IP") || "unknown";
   const visitor = await sha256(`${env.RATE_LIMIT_SALT || "demo-salt"}|${visitorRaw}`);
   const visitorLimit = intVar(env, "VISITOR_DAILY_LIMIT", 5);
   const dailyLimit = intVar(env, "GLOBAL_DAILY_LIMIT", 50);
   const monthlyBudget = intVar(env, "MONTHLY_BUDGET_UNITS", 300);
   const cost = Math.max(1, intVar(env, "SEARCH_COST_UNITS", 1));
+  if (env.RATE_LIMITER) {
+    // One Durable Object serializes every increment, so simultaneous
+    // searches cannot read the same counter value and both slip through.
+    const stub = env.RATE_LIMITER.get(env.RATE_LIMITER.idFromName("op01-rate-limits"));
+    const response = await stub.fetch("https://rate-limiter/check", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ visitor, day, month, visitorLimit, dailyLimit, monthlyBudget, cost }),
+    });
+    const data = await response.json().catch(() => ({}));
+    return data.error || null;
+  }
+  // Fallback when the Durable Object binding is not configured: KV
+  // read-modify-write is approximate under concurrency (last write wins).
 
   const visitorCount = await incrementCounter(env, `rate:visitor:${day}:${visitor}`, 172800);
   if (visitorCount > visitorLimit) return "visitor_daily_limit";
@@ -169,11 +186,18 @@ export function normalizeSuppliers(rawSuppliers, checkedAt) {
     });
     if (suppliers.length >= 12) break;
   }
+  // Never rank prices across currencies together: group by currency
+  // (alphabetical), cheapest per kg first inside each group, quote-required
+  // suppliers last. No exchange rate is invented.
   return suppliers.sort((a, b) => {
+    if (a.quoteRequired !== b.quoteRequired) return Number(a.quoteRequired) - Number(b.quoteRequired);
+    const currencyA = a.currency || "";
+    const currencyB = b.currency || "";
+    if (currencyA !== currencyB) return currencyA.localeCompare(currencyB);
     if (a.normalizedPricePerKg !== null && b.normalizedPricePerKg !== null) return a.normalizedPricePerKg - b.normalizedPricePerKg;
     if (a.normalizedPricePerKg !== null) return -1;
     if (b.normalizedPricePerKg !== null) return 1;
-    return Number(a.quoteRequired) - Number(b.quoteRequired);
+    return a.name.localeCompare(b.name);
   });
 }
 
@@ -189,10 +213,37 @@ function searchPrompt(query) {
   ].join("\n");
 }
 
-function parseJsonText(text) {
+export function parseProviderJson(text) {
+  // A truncated or malformed provider reply is an error, never an empty
+  // result: empty results may be cached, errors must not be.
   const match = String(text || "").match(/\{[\s\S]*\}/);
-  if (!match) return { suppliers: [] };
-  try { return JSON.parse(match[0]); } catch { return { suppliers: [] }; }
+  if (!match) throw new Error("invalid_provider_response");
+  let parsed;
+  try { parsed = JSON.parse(match[0]); } catch { throw new Error("invalid_provider_response"); }
+  if (!parsed || !Array.isArray(parsed.suppliers)) throw new Error("invalid_provider_response");
+  return parsed;
+}
+
+export function webSearchSourceUrls(content) {
+  const urls = new Set();
+  for (const block of Array.isArray(content) ? content : []) {
+    if (block?.type !== "web_search_tool_result" || !Array.isArray(block.content)) continue;
+    for (const item of block.content) {
+      const url = validSource(item?.url || "");
+      if (url) urls.add(url);
+    }
+  }
+  return urls;
+}
+
+export function onlySourcedSuppliers(suppliers, sourceUrls) {
+  // With Claude, a supplier survives only if its sourceUrl literally
+  // appeared in that response's web_search results. A plausible-looking
+  // URL the model wrote from memory is not a source.
+  return (Array.isArray(suppliers) ? suppliers : []).filter((supplier) => {
+    const url = validSource(supplier?.sourceUrl || supplier?.url || "");
+    return url !== null && sourceUrls.has(url);
+  });
 }
 
 async function fetchJson(url, options, timeoutMs = 45000) {
@@ -223,8 +274,10 @@ async function searchClaude(query, env) {
       messages: [{ role: "user", content: searchPrompt(query) }],
     }),
   });
+  if (data.stop_reason === "max_tokens") throw new Error("invalid_provider_response");
   const text = (data.content || []).filter((block) => block.type === "text").map((block) => block.text).join("\n");
-  return parseJsonText(text).suppliers || [];
+  const suppliers = parseProviderJson(text).suppliers;
+  return onlySourcedSuppliers(suppliers, webSearchSourceUrls(data.content));
 }
 
 function candidatesFromWebResults(results) {
@@ -273,6 +326,35 @@ async function searchExa(query, env) {
 
 const PROVIDERS = { claude: searchClaude, tavily: searchTavily, exa: searchExa };
 
+// Durable Object holding every rate/budget counter. A single object
+// processes requests one at a time, which makes each increment atomic.
+// SQLite-backed objects are available on the Workers Free plan; see
+// PLAN.md for the verified free limits. Without the binding the Worker
+// falls back to approximate KV counters.
+export class RateLimiter {
+  constructor(state) {
+    this.state = state;
+  }
+
+  async fetch(request) {
+    const { visitor, day, month, visitorLimit, dailyLimit, monthlyBudget, cost } = await request.json();
+    const storage = this.state.storage;
+    const visitorKey = `rate:visitor:${day}:${visitor}`;
+    const dailyKey = `rate:global:${day}`;
+    const budgetKey = `budget:${month}`;
+    const visitorCount = ((await storage.get(visitorKey)) || 0) + 1;
+    await storage.put(visitorKey, visitorCount);
+    if (visitorCount > visitorLimit) return Response.json({ error: "visitor_daily_limit" });
+    const dailyCount = ((await storage.get(dailyKey)) || 0) + 1;
+    await storage.put(dailyKey, dailyCount);
+    if (dailyCount > dailyLimit) return Response.json({ error: "global_daily_limit" });
+    const monthCount = (await storage.get(budgetKey)) || 0;
+    if (monthCount + cost > monthlyBudget) return Response.json({ error: "monthly_budget_reached" });
+    await storage.put(budgetKey, monthCount + cost);
+    return Response.json({ error: null });
+  }
+}
+
 export default {
   async fetch(request, env = {}) {
     const url = new URL(request.url);
@@ -309,8 +391,10 @@ export default {
     const cacheKey = `cache:${await sha256(JSON.stringify([query.product.toLowerCase(), query.quantity.toLowerCase(), query.deliveryCountry.toLowerCase(), query.requirements.toLowerCase(), env.SEARCH_PROVIDER || "claude", env.DEMO_MODE === "true"]))}`;
     const cached = await kvGet(env, cacheKey);
     if (cached) {
-      const parsed = JSON.parse(cached);
-      return json({ ...parsed, cached: true }, 200, origin);
+      try {
+        const parsed = JSON.parse(cached);
+        if (parsed && Array.isArray(parsed.suppliers)) return json({ ...parsed, cached: true }, 200, origin);
+      } catch { /* Corrupt cache entry: fall through and search again. */ }
     }
 
     const limitError = await checkLimits(request, env, now);
