@@ -43,3 +43,4 @@ class_name = "RateLimiter"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["RateLimiter"]
+# Deployed by Cloudflare Workers Builds from the main branch (root: worker/).
