@@ -4,6 +4,8 @@ compatibility_date = "2025-01-01"
 workers_dev = true
 
 [vars]
+# Start in demo mode: no key, no spend. Flip to "false" only when Frank
+# decides to pay for a search provider and the secret is set.
 DEMO_MODE = "true"
 SEARCH_PROVIDER = "claude"
 ALLOWED_ORIGINS = "https://alfonsovi.dev"
@@ -16,6 +18,28 @@ CACHE_TTL_SECONDS = "21600"
 MAX_WEB_SEARCHES = "5"
 ANTHROPIC_MODEL = "claude-sonnet-4-5"
 
-[[kv_namespaces]]
-binding = "OP01_KV"
-id = "9f1c42c99a78442dac5f29a64ac53691"
+# Create the KV namespace in Cloudflare, then uncomment and paste its id.
+# [[kv_namespaces]]
+# binding = "OP01_KV"
+# id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+# Secrets (never in this file). Set them in the Cloudflare dashboard or with:
+#   wrangler secret put TURNSTILE_SECRET_KEY
+#   wrangler secret put RATE_LIMIT_SALT
+#   wrangler secret put ANTHROPIC_API_KEY   # only when Frank decides to spend
+#   wrangler secret put TAVILY_API_KEY      # alternative provider
+#   wrangler secret put EXA_API_KEY         # alternative provider
+
+# Durable Object rate limiter (atomic counters). SQLite-backed Durable
+# Objects are included in the Workers Free plan (100k requests/day,
+# 13,000 GB-s/day, 5M rows read/day, 100k rows written/day, 5 GB stored;
+# verified 2026-12-26 against Cloudflare docs). This project caps itself
+# at 50 searches/day, far below those limits, so it stays free. Uncomment
+# to adopt; without it the Worker falls back to approximate KV counters.
+# [[durable_objects.bindings]]
+# name = "RATE_LIMITER"
+# class_name = "RateLimiter"
+#
+# [[migrations]]
+# tag = "v1"
+# new_sqlite_classes = ["RateLimiter"]
