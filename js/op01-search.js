@@ -1,4 +1,5 @@
-// OP-01 supplier search front end.
+(() => {
+  // OP-01 supplier search front end.
 // Fill these two public values when integrating on a branch. The Turnstile
 // site key is public by design; every secret stays in the Worker.
 const OP01_CONFIG = {
@@ -156,3 +157,5 @@ if (OP01_CONFIG.turnstileSiteKey) {
 }
 
 setLanguage("en");
+
+})();
