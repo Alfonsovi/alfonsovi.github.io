@@ -129,7 +129,7 @@
 
   /* Particle continents from the map */
   var landMat = new THREE.PointsMaterial({
-    size: 0.078, map: dotTex, vertexColors: true, transparent: true,
+    size: 0.052, map: dotTex, vertexColors: true, transparent: true,
     opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
   function buildLand(img){
     var w = 720, h = Math.round(w * img.height / img.width);
@@ -142,15 +142,15 @@
     for (var y = 0; y < h; y += 2) for (var x = 0; x < w; x += 2){
       var i = (y * w + x) * 4, r = data[i], gg = data[i+1], b = data[i+2];
       var bright = Math.max(r, gg, b);
-      if (bright < 36) continue; if (bright < 72 && Math.max(r, gg, b) - Math.min(r, gg, b) < 12) continue;
-      if (Math.random() < 0.04) continue;
+      if (bright < 74) continue; if (bright < 110 && Math.max(r, gg, b) - Math.min(r, gg, b) < 16) continue;
+      if (Math.random() < 0.16) continue;
       var u = (x / w - 0.01) / 0.96, v = (y / h - 0.04) / 0.80; if (u < 0 || u > 1 || v < 0 || v > 1) continue; var lon = u * 360 - 180, lat = 90 - v * 180;
       if (lat < -62 || lat > 84) continue;
       var p = latLon(lat + (Math.random()-0.5)*0.7, lon + (Math.random()-0.5)*0.7,
                      R * (1.018 + Math.random() * 0.012));
       pos.push(p.x, p.y, p.z);
       if (r > b * 1.18) tmp.copy(node).lerp(white, Math.random() * 0.25);
-      else tmp.copy(silver).lerp(white, 0.38 + Math.min(1, bright / 255) * 0.62);
+      else tmp.copy(silver).lerp(white, 0.12 + Math.min(1, bright / 255) * 0.72);
       col.push(tmp.r, tmp.g, tmp.b);
     }
     var geo = new THREE.BufferGeometry();
@@ -257,7 +257,7 @@
   var dustGeo = new THREE.BufferGeometry();
   dustGeo.setAttribute("position", new THREE.BufferAttribute(dustPos, 3));
   var dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({
-    size: 0.078, map: dotTex, color: 0xc9c9c9, transparent: true, opacity: 0.9,
+    size: 0.052, map: dotTex, color: 0xc9c9c9, transparent: true, opacity: 0.9,
     depthWrite: false, blending: THREE.AdditiveBlending }));
   spin.add(dust);
 
