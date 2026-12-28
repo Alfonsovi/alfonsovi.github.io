@@ -18,7 +18,7 @@
   canvas.addEventListener("webglcontextlost", function(e){
     e.preventDefault(); globeFailed();
   });
-  canvas.addEventListener("webglcontextrestored", function(){
+  canvas.addEventListener("webglcontextrestored", function(){ renderer.setSize(innerWidth, innerHeight, false);
     document.body.classList.remove("globe-failed");
   });
   var scene = new THREE.Scene();
@@ -56,7 +56,7 @@
   keyLight.position.set(-4, 2.5, 5); scene.add(keyLight);
   var rimLight = new THREE.DirectionalLight(0xb9c9dd, 1.5);
   rimLight.position.set(5, -1, -4); scene.add(rimLight);
-  scene.add(new THREE.HemisphereLight(0x8fa8c4, 0x0a0f16, 0.85));
+  scene.add(new THREE.HemisphereLight(0xaebfd4, 0x16202e, 1.35));
   /* Dark core with a metallic sheen: hides the far side and takes
      the light, so the sphere reads as real volume. */
   spin.add(new THREE.Mesh(
