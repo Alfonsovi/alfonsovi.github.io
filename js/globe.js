@@ -131,7 +131,7 @@
   var landMat = new THREE.PointsMaterial({
     size: 0.052, map: dotTex, vertexColors: true, transparent: true,
     opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
-  function buildLand(img){
+  function buildLand(img){var w=720,h=Math.round(720*img.height/img.width),c=document.createElement('canvas');c.width=w;c.height=h;var g=c.getContext('2d');g.drawImage(img,0,0,w,h);var d=g.getImageData(0,0,w,h).data,step=2,gw=Math.ceil(w/step),gh=Math.ceil(h/step),edge=new Uint8Array(gw*gh),seen=new Uint8Array(gw*gh),gx,gy,x,y,i,r,gg,b,bright;for(gy=0;gy<gh;gy++)for(gx=0;gx<gw;gx++){x=Math.min(w-1,gx*step);y=Math.min(h-1,gy*step);i=(y*w+x)*4;r=d[i];gg=d[i+1];b=d[i+2];bright=Math.max(r,gg,b);if(bright>66&&bright-Math.min(r,gg,b)>20)edge[gy*gw+gx]=1;}var stack=[];function seed(sx,sy){var k=sy*gw+sx;if(!edge[k]&&!seen[k]){seen[k]=1;stack.push(k);}}for(gx=0;gx<gw;gx++){seed(gx,0);seed(gx,gh-1);}for(gy=0;gy<gh;gy++){seed(0,gy);seed(gw-1,gy);}while(stack.length){var k=stack.pop(),kx=k%gw,ky=(k-kx)/gw;if(kx>0)seed(kx-1,ky);if(kx<gw-1)seed(kx+1,ky);if(ky>0)seed(kx,ky-1);if(ky<gh-1)seed(kx,ky+1);}var pos=[],col=[],silver=new THREE.Color(0xc9c9c9),white=new THREE.Color(0xffffff),tmp=new THREE.Color();for(gy=0;gy<gh;gy++)for(gx=0;gx<gw;gx++){var kk=gy*gw+gx;if(seen[kk]&&!edge[kk])continue;if(Math.random()<0.1)continue;x=gx*step;y=gy*step;var u=(x/w-0.01)/0.96,v=(y/h-0.04)/0.8;if(u<0||u>1||v<0||v>1)continue;var lon=u*360-180,lat=90-v*180;if(lat<-62||lat>80)continue;var p=latLon(lat,lon,R*(1.018+Math.random()*0.012));pos.push(p.x,p.y,p.z);tmp.copy(silver).lerp(white,edge[kk]?0.85:0.35);col.push(tmp.r,tmp.g,tmp.b);}var geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));landPoints=new THREE.Points(geo,landMat);landPoints.renderOrder=4;spin.add(landPoints);landReady=true;} function buildLandEdges(img){
     var w = 720, h = Math.round(w * img.height / img.width);
     var c = document.createElement("canvas"); c.width = w; c.height = h;
     var g = c.getContext("2d"); g.drawImage(img, 0, 0, w, h);
@@ -480,7 +480,7 @@
       globe.position.y += (ty - globe.position.y) * damp(0.07);
       globe.scale.setScalar(globe.scale.x + (ts - globe.scale.x) * damp(0.07));
     }
-    atmo.material.uniforms.uIntensity.value = 0.4 + Math.sin(t * 1.4) * 0.07;
+    atmo.material.uniforms.uIntensity.value = 0.24 + Math.sin(t * 1.4) * 0.04;
 
     /* Crossfade from the instant sphere to the real continents */
     if (landPoints && landFade < 1){
