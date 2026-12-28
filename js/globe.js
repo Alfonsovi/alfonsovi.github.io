@@ -52,18 +52,18 @@
 
   /* Fixed scene lights: as the planet turns, the terminator
      (the light/shadow boundary) crosses its surface, as in reality. */
-  var keyLight = new THREE.DirectionalLight(0xeaf2fc, 2.4);
+  var keyLight = new THREE.DirectionalLight(0xffffff, 2.4);
   keyLight.position.set(-4, 2.5, 5); scene.add(keyLight);
-  var rimLight = new THREE.DirectionalLight(0xb9c9dd, 1.5);
+  var rimLight = new THREE.DirectionalLight(0xc9c9c9, 1.5);
   rimLight.position.set(5, -1, -4); scene.add(rimLight);
-  scene.add(new THREE.HemisphereLight(0xaebfd4, 0x16202e, 1.35));
+  scene.add(new THREE.HemisphereLight(0xd8d8d8, 0x101010, 1.35));
   /* Dark core with a metallic sheen: hides the far side and takes
      the light, so the sphere reads as real volume. */
   spin.add(new THREE.Mesh(
     new THREE.SphereGeometry(R * 0.985, 48, 48),
     new THREE.MeshStandardMaterial({
-      color: 0x1a2736, emissive: 0x0d1826, emissiveIntensity: 0.85, roughness: 0.62, metalness: 0.22,
-      transparent: true, opacity: 0.98 })
+      color: 0x0a0a0b, emissive: 0x030303, emissiveIntensity: 0.3, roughness: 0.62, metalness: 0.22,
+      transparent: false, opacity: 1, depthWrite: true })
   ));
   /* Atmosphere: silver rim halo (fresnel), strongest at the
      sphere's outline, like the glow on the horizon. */
@@ -71,8 +71,8 @@
     new THREE.SphereGeometry(R * 1.22, 48, 48),
     new THREE.ShaderMaterial({
       uniforms: {
-        uColor: { value: new THREE.Color(0xb9c9dd) },
-        uIntensity: { value: 0.9 }
+        uColor: { value: new THREE.Color(0xc9c9c9) },
+        uIntensity: { value: 0.42 }
       },
       vertexShader:
         "varying vec3 vNormal;" +
@@ -100,14 +100,14 @@
       }
     var geo = new THREE.BufferGeometry().setFromPoints(pts);
     spin.add(new THREE.LineSegments(geo, new THREE.LineBasicMaterial({
-      color: 0xd7e4f2, transparent: true, opacity: 0.14 })));
+      color: 0xd9d9d9, transparent: true, opacity: 0.07 })));
   })();
 
   /* Esfera inmediata mientras carga el mapa; luego los continentes entran encima. */
   var placeholder = null, placeholderMat = null, landPoints = null, landFade = 0;
   (function placeholderSphere(){
     var n = 2400, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
-    var steel = new THREE.Color(0x9fb4cc), bright = new THREE.Color(0xe8f0fa), tc = new THREE.Color();
+    var steel = new THREE.Color(0xc4c4c4), bright = new THREE.Color(0xf4f4f4), tc = new THREE.Color();
     for (var i = 0; i < n; i++){
       var y = 1 - (i / (n - 1)) * 2, rad = Math.sqrt(Math.max(0, 1 - y * y));
       var th = i * 2.39996;
@@ -129,7 +129,7 @@
 
   /* Particle continents from the map */
   var landMat = new THREE.PointsMaterial({
-    size: 0.058, map: dotTex, vertexColors: true, transparent: true,
+    size: 0.078, map: dotTex, vertexColors: true, transparent: true,
     opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true });
   function buildLand(img){
     var w = 720, h = Math.round(w * img.height / img.width);
@@ -137,31 +137,31 @@
     var g = c.getContext("2d"); g.drawImage(img, 0, 0, w, h);
     var data;
     try { data = g.getImageData(0, 0, w, h).data; } catch(e){ return fallbackLand(); }
-    var pos = [], col = [], silver = new THREE.Color(0xaec3da), white = new THREE.Color(0xffffff),
+    var pos = [], col = [], silver = new THREE.Color(0xd8d8d8), white = new THREE.Color(0xffffff),
         node = new THREE.Color(0xffffff), tmp = new THREE.Color();
     for (var y = 0; y < h; y += 2) for (var x = 0; x < w; x += 2){
       var i = (y * w + x) * 4, r = data[i], gg = data[i+1], b = data[i+2];
       var bright = Math.max(r, gg, b);
-      if (bright < 88) continue;
-      if (Math.random() < 0.22) continue;
-      var lon = (x / w) * 360 - 180, lat = 90 - (y / h) * 180;
+      if (bright < 36) continue; if (bright < 72 && Math.max(r, gg, b) - Math.min(r, gg, b) < 12) continue;
+      if (Math.random() < 0.04) continue;
+      var u = (x / w - 0.01) / 0.96, v = (y / h - 0.04) / 0.80; if (u < 0 || u > 1 || v < 0 || v > 1) continue; var lon = u * 360 - 180, lat = 90 - v * 180;
       if (lat < -62 || lat > 84) continue;
       var p = latLon(lat + (Math.random()-0.5)*0.7, lon + (Math.random()-0.5)*0.7,
-                     R * (1 + Math.random() * 0.012));
+                     R * (1.018 + Math.random() * 0.012));
       pos.push(p.x, p.y, p.z);
       if (r > b * 1.18) tmp.copy(node).lerp(white, Math.random() * 0.25);
-      else tmp.copy(silver).lerp(white, Math.min(1, bright / 255) * 0.75);
+      else tmp.copy(silver).lerp(white, 0.38 + Math.min(1, bright / 255) * 0.62);
       col.push(tmp.r, tmp.g, tmp.b);
     }
     var geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-    landPoints = new THREE.Points(geo, landMat);
+    landPoints = new THREE.Points(geo, landMat); landPoints.renderOrder = 4;
     landMat.opacity = 0;               /* fades in over the placeholder sphere */
     spin.add(landPoints);
   }
   function fallbackLand(){
-    var pos = [], col = [], silver = new THREE.Color(0x9fb4cc), node = new THREE.Color(0xffffff);
+    var pos = [], col = [], silver = new THREE.Color(0xc4c4c4), node = new THREE.Color(0xffffff);
     for (var i = 0; i < 6000; i++){
       var v = new THREE.Vector3().randomDirection().multiplyScalar(R);
       pos.push(v.x, v.y, v.z);
@@ -170,7 +170,7 @@
     var geo = new THREE.BufferGeometry();
     geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-    landPoints = new THREE.Points(geo, landMat);
+    landPoints = new THREE.Points(geo, landMat); landPoints.renderOrder = 4;
     landMat.opacity = 0;
     spin.add(landPoints);
   }
@@ -193,7 +193,7 @@
 
   /* Orbital HUD rings */
   var rings = [];
-  [[R*1.24, 0xd7e4f2, 0.55, 1.25, 0.25], [R*1.34, 0xb9c9dd, 0.55, 1.45, -0.4], [R*1.44, 0xe8f0fa, 0.32, 1.1, 0.7]]
+  [[R*1.24, 0xd9d9d9, 0.55, 1.25, 0.25], [R*1.34, 0xc9c9c9, 0.55, 1.45, -0.4], [R*1.44, 0xf4f4f4, 0.32, 1.1, 0.7]]
   .forEach(function(cfg){
     var pts = [];
     for (var a = 0; a <= 128; a++){
@@ -221,7 +221,7 @@
   cities.forEach(function(city){
     var p = latLon(city.lat, city.lon, R * 1.02);
     var m = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: dotTex, color: 0xb9c9dd,
+      map: dotTex, color: 0xc9c9c9,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     m.position.copy(p); m.scale.setScalar(0.17);
     m.userData = { base: m.scale.x, phase: Math.random() * 6.28 };
@@ -236,10 +236,10 @@
     var curve = new THREE.QuadraticBezierCurve3(a, mid, b);
     var line = new THREE.Line(
       new THREE.BufferGeometry().setFromPoints(curve.getPoints(64)),
-      new THREE.LineBasicMaterial({ color: idx % 3 === 0 ? 0xb9c9dd : 0xd7e4f2, transparent: true, opacity: 0.42 }));
+      new THREE.LineBasicMaterial({ color: idx % 3 === 0 ? 0xc9c9c9 : 0xd9d9d9, transparent: true, opacity: 0.42 }));
     spin.add(line);
     var pulse = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: dotTex, color: 0xe8f0fa, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      map: dotTex, color: 0xf4f4f4, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     pulse.scale.setScalar(0.16); spin.add(pulse);
     arcs.push({ curve: curve, pulse: pulse, off: Math.random() });
   });
@@ -257,7 +257,7 @@
   var dustGeo = new THREE.BufferGeometry();
   dustGeo.setAttribute("position", new THREE.BufferAttribute(dustPos, 3));
   var dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({
-    size: 0.058, map: dotTex, color: 0xb9c9dd, transparent: true, opacity: 0.9,
+    size: 0.078, map: dotTex, color: 0xc9c9c9, transparent: true, opacity: 0.9,
     depthWrite: false, blending: THREE.AdditiveBlending }));
   spin.add(dust);
 
@@ -267,7 +267,7 @@
   var infallPos = new Float32Array(infallN * 3);
   var infallCol = new Float32Array(infallN * 3);
   var infall = [];
-  var cSilver = new THREE.Color(0xdbe7f5), cWhite = new THREE.Color(0xf4f8fc), cTmp = new THREE.Color();
+  var cSilver = new THREE.Color(0xe2e2e2), cWhite = new THREE.Color(0xffffff), cTmp = new THREE.Color();
   function resetInfall(i, anywhere){
     infall[i] = {
       a: Math.random() * Math.PI * 2,
@@ -320,10 +320,10 @@
     mesh.position.y = R * 0.86 + h / 2;
     globe.add(mesh);
   }
-  beamMesh(0.04, 0.27, 1.95, 0.15, 0xb9c9dd);
-  beamMesh(0.015, 0.11, 2.1, 0.30, 0xe6eff9);
+  beamMesh(0.04, 0.27, 1.95, 0.15, 0xc9c9c9);
+  beamMesh(0.015, 0.11, 2.1, 0.30, 0xececec);
   var beamGlow = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: dotTex, color: 0xf2f6fb, transparent: true, opacity: 0.85,
+    map: dotTex, color: 0xf7f7f7, transparent: true, opacity: 0.85,
     depthWrite: false, blending: THREE.AdditiveBlending }));
   beamGlow.position.y = R * 0.99; beamGlow.scale.setScalar(0.95);
   beamMats.push({ mat: beamGlow.material, base: 0.85 });
@@ -342,7 +342,7 @@
   var beamGeo = new THREE.BufferGeometry();
   beamGeo.setAttribute("position", new THREE.BufferAttribute(beamPos, 3));
   var beamPtsMat = new THREE.PointsMaterial({
-    size: 0.052, map: dotTex, color: 0xd7e4f2, transparent: true, opacity: 0.75,
+    size: 0.052, map: dotTex, color: 0xd9d9d9, transparent: true, opacity: 0.75,
     depthWrite: false, blending: THREE.AdditiveBlending });
   beamMats.push({ mat: beamPtsMat, base: 0.75 });
   globe.add(new THREE.Points(beamGeo, beamPtsMat));
@@ -365,9 +365,9 @@
       scene.add(pts);
       return pts;
     }
-    farStars = layer(Math.round(700 * QUALITY), 38, 22, -16, -9, 0.05, 0xd7e4f2, 0.55);
-    midStars = layer(Math.round(420 * QUALITY), 30, 18, -7, -3.5, 0.07, 0xeef4fb, 0.8);
-    fgDust = layer(Math.round(90 * QUALITY), 17, 10, 2.4, 4.6, 0.34, 0xdbe7f5, 0.13);
+    farStars = layer(Math.round(700 * QUALITY), 38, 22, -16, -9, 0.05, 0xd9d9d9, 0.55);
+    midStars = layer(Math.round(420 * QUALITY), 30, 18, -7, -3.5, 0.07, 0xf2f2f2, 0.8);
+    fgDust = layer(Math.round(90 * QUALITY), 17, 10, 2.4, 4.6, 0.34, 0xe2e2e2, 0.13);
   })();
 
   /* Interaction: drag to rotate + parallax */
@@ -480,14 +480,14 @@
       globe.position.y += (ty - globe.position.y) * damp(0.07);
       globe.scale.setScalar(globe.scale.x + (ts - globe.scale.x) * damp(0.07));
     }
-    atmo.material.uniforms.uIntensity.value = 0.85 + Math.sin(t * 1.4) * 0.15;
+    atmo.material.uniforms.uIntensity.value = 0.4 + Math.sin(t * 1.4) * 0.07;
 
     /* Crossfade from the instant sphere to the real continents */
     if (landPoints && landFade < 1){
       landFade = Math.min(1, landFade + 0.022 * dt * 60);
-      landMat.opacity = 0.95 * landFade;
-      if (placeholderMat) placeholderMat.opacity = 0.5 - 0.34 * landFade;
-      if (landFade >= 1 && placeholderMat) placeholderMat.opacity = 0.16;
+      landMat.opacity = landFade;
+      if (placeholderMat) placeholderMat.opacity = 0.5 * (1 - landFade);
+      if (landFade >= 1 && placeholder) placeholder.visible = false;
     }
 
     /* Cámara viva: sigue el cursor/giroscopio con inercia. */
