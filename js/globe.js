@@ -62,7 +62,7 @@
   spin.add(new THREE.Mesh(
     new THREE.SphereGeometry(R * 0.985, 48, 48),
     new THREE.MeshStandardMaterial({
-      color: 0x0a1119, roughness: 0.42, metalness: 0.55,
+      color: 0x1a2736, emissive: 0x0d1826, emissiveIntensity: 0.85, roughness: 0.62, metalness: 0.22,
       transparent: true, opacity: 0.98 })
   ));
   /* Atmosphere: silver rim halo (fresnel), strongest at the
@@ -486,8 +486,8 @@
     if (landPoints && landFade < 1){
       landFade = Math.min(1, landFade + 0.022 * dt * 60);
       landMat.opacity = 0.95 * landFade;
-      if (placeholderMat) placeholderMat.opacity = 0.5 * (1 - landFade);
-      if (landFade >= 1 && placeholder){ spin.remove(placeholder); placeholder = null; }
+      if (placeholderMat) placeholderMat.opacity = 0.5 - 0.34 * landFade;
+      if (landFade >= 1 && placeholderMat) placeholderMat.opacity = 0.16;
     }
 
     /* Cámara viva: sigue el cursor/giroscopio con inercia. */
